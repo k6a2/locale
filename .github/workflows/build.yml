@@ -15,20 +15,22 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
 
+      - name: Install dependencies
+        run: bun install
+
       - name: Build
-        run: bunx @unbound-app/cli build
+        run: bun run build
 
-      - name: Inspect build output
+      - name: Verify output
         run: |
-          find . -maxdepth 4 -type f | sort
-          git status --ignored --short
-          cat manifest.json
-          bunx @unbound-app/cli build --help
+          find dist -type f
+          test -s dist/index.js
+          test -s dist/manifest.json
 
-      - name: Commit build
+      - name: Publish build
         run: |
           git config user.name "Locale Build"
           git config user.email "actions@github.com"
-          git add -A
+          git add -f dist/
           git diff --cached --quiet || git commit -m "Build Locale"
           git push
