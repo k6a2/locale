@@ -1,0 +1,27 @@
+name: Build Locale
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Build
+        run: bunx @unbound-app/cli build
+
+      - name: Commit build
+        run: |
+          git config user.name "Locale Build"
+          git config user.email "actions@github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Build Locale"
+          git push
