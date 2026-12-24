@@ -18,6 +18,13 @@ jobs:
       - name: Build
         run: bunx @unbound-app/cli build
 
+      - name: Inspect build output
+        run: |
+          find . -maxdepth 4 -type f | sort
+          git status --ignored --short
+          cat manifest.json
+          bunx @unbound-app/cli build --help
+
       - name: Commit build
         run: |
           git config user.name "Locale Build"
