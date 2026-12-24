@@ -2,7 +2,12 @@
   "id": "k6a2.locale",
   "name": "Locale",
   "description": "Outgoing language and text formatting",
-  "authors": [{"name": "k6a2"}],
-  "version": "0.1.1",
+  "authors": [
+    {
+      "name": "k6a2"
+    }
+  ],
+  "version": "0.1.2",
+  "type": "plugin",
   "main": "index.tsx"
 }
