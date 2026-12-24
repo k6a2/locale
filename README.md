@@ -1,1 +1,4 @@
-# locale
+# Locale
+Source prototype for current Unbound. Not a built or device-tested addon.
+Scaffold a plugin repository with `bunx @unbound-app/cli create --kind plugin --name locale --shape repository --install`, then copy src, settings.ts and i18n into plugins/locale, retaining the generated manifest (including your author ID). Follow https://unbound.rip/docs/developer/getting-started/first-plugin to connect and push. 
+Formatting runs locally. Translation requires a user-configured LibreTranslate server; outgoing message text is sent to that server. Translation failure blocks the send rather than silently sending the original. Async send hook compatibility needs device testing. Russian romanization only; no dialect/slang generation. Translation may alter mentions and code; avoid translation mode for those messages.

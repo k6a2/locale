@@ -1,0 +1,13 @@
+{
+  "id": "locale",
+  "name": "Locale",
+  "description": "Outgoing language and text formatting",
+  "authors": [
+    {
+      "name": "Locale"
+    }
+  ],
+  "version": "0.1.0",
+  "main": "index.tsx",
+  "type": "plugin"
+}
