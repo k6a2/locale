@@ -7,7 +7,10 @@
       "name": "k6a2"
     }
   ],
-  "version": "0.1.2",
-  "type": "plugin",
-  "main": "index.tsx"
+  "version": "0.1.3",
+  "main": "index.tsx",
+  "unbound": {
+    "min": "1.0.0"
+  },
+  "icon": "GlobeIcon"
 }

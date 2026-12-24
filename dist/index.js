@@ -1,1 +1,290 @@
-({__plugin:null,__load(){if(this.__plugin)return this.__plugin;this.__plugin=!function(){"use strict";let locales=unbound.i18n.createLocales({ENABLED:"Enable outgoing conversion",MODE:"Mode",FORMAT:"Formatting only",TRANSLATE:"Translate then format",COUNTRY:"Country / language",LOWER:"Lowercase",ACCENTS:"Remove accents",ROMANIZE:"Romanize Russian Cyrillic",PUNCT:"Remove punctuation",ENDPOINT:"LibreTranslate server URL",KEY:"Translation API key (optional)",EN:"United States",VI:"Vietnam",FR:"France",PT:"Brazil / Portugal",RU:"Russia",DE:"Germany",ES:"Spain / Latin America",TR:"T\xfcrkiye",ID:"Indonesia",PL:"Poland",JA:"Japan",KO:"South Korea",ZH:"China"});locales.messages,locales.format,locales.useMessages;let defined=unbound.storage.define({kind:"settings",properties:{enabled:{kind:"boolean",displayAs:"switch",title:"ENABLED",default:!1},mode:{kind:"choice",displayAs:"radio",title:"MODE",default:"format",options:[{const:"format",title:"FORMAT"},{const:"translate",title:"TRANSLATE"}]},country:{kind:"choice",displayAs:"picker",title:"COUNTRY",default:"vi",options:[{const:"en",title:"EN"},{const:"vi",title:"VI"},{const:"fr",title:"FR"},{const:"pt",title:"PT"},{const:"ru",title:"RU"},{const:"de",title:"DE"},{const:"es",title:"ES"},{const:"tr",title:"TR"},{const:"id",title:"ID"},{const:"pl",title:"PL"},{const:"ja",title:"JA"},{const:"ko",title:"KO"},{const:"zh",title:"ZH"}]},lowercase:{kind:"boolean",displayAs:"switch",title:"LOWER",default:!0},accents:{kind:"boolean",displayAs:"switch",title:"ACCENTS",default:!1},romanize:{kind:"boolean",displayAs:"switch",title:"ROMANIZE",default:!1},punctuation:{kind:"boolean",displayAs:"switch",title:"PUNCT",default:!1},endpoint:{kind:"string",displayAs:"url",title:"ENDPOINT",default:""},apiKey:{kind:"string",displayAs:"secret",title:"KEY",default:""}}});defined.values,defined.useSetting,defined.reset}();return this.__plugin;}})
+({__plugin:null,__load(){if(this.__plugin)return this.__plugin;this.__plugin=(function () {
+'use strict';
+const locales = unbound.i18n.createLocales({"ENABLED":"Enable outgoing conversion","MODE":"Mode","FORMAT":"Formatting only","TRANSLATE":"Translate then format","COUNTRY":"Country / language","LOWER":"Lowercase","ACCENTS":"Remove accents","ROMANIZE":"Romanize Russian Cyrillic","PUNCT":"Remove punctuation","ENDPOINT":"LibreTranslate server URL","KEY":"Translation API key (optional)","EN":"United States","VI":"Vietnam","FR":"France","PT":"Brazil / Portugal","RU":"Russia","DE":"Germany","ES":"Spain / Latin America","TR":"Türkiye","ID":"Indonesia","PL":"Poland","JA":"Japan","KO":"South Korea","ZH":"China"});
+const messages = locales.messages;
+locales.format;
+const useMessages = locales.useMessages;const predicates = {};
+let actions = {};
+const defined = unbound.storage.define({
+	"kind": "settings",
+	"properties": {
+		"enabled": {
+			"kind": "boolean",
+			"displayAs": "switch",
+			"title": "ENABLED",
+			"default": false
+		},
+		"mode": {
+			"kind": "choice",
+			"displayAs": "radio",
+			"title": "MODE",
+			"default": "format",
+			"options": [{
+				"const": "format",
+				"title": "FORMAT"
+			}, {
+				"const": "translate",
+				"title": "TRANSLATE"
+			}]
+		},
+		"country": {
+			"kind": "choice",
+			"displayAs": "picker",
+			"title": "COUNTRY",
+			"default": "vi",
+			"options": [
+				{
+					"const": "en",
+					"title": "EN"
+				},
+				{
+					"const": "vi",
+					"title": "VI"
+				},
+				{
+					"const": "fr",
+					"title": "FR"
+				},
+				{
+					"const": "pt",
+					"title": "PT"
+				},
+				{
+					"const": "ru",
+					"title": "RU"
+				},
+				{
+					"const": "de",
+					"title": "DE"
+				},
+				{
+					"const": "es",
+					"title": "ES"
+				},
+				{
+					"const": "tr",
+					"title": "TR"
+				},
+				{
+					"const": "id",
+					"title": "ID"
+				},
+				{
+					"const": "pl",
+					"title": "PL"
+				},
+				{
+					"const": "ja",
+					"title": "JA"
+				},
+				{
+					"const": "ko",
+					"title": "KO"
+				},
+				{
+					"const": "zh",
+					"title": "ZH"
+				}
+			]
+		},
+		"lowercase": {
+			"kind": "boolean",
+			"displayAs": "switch",
+			"title": "LOWER",
+			"default": true
+		},
+		"accents": {
+			"kind": "boolean",
+			"displayAs": "switch",
+			"title": "ACCENTS",
+			"default": false
+		},
+		"romanize": {
+			"kind": "boolean",
+			"displayAs": "switch",
+			"title": "ROMANIZE",
+			"default": false
+		},
+		"punctuation": {
+			"kind": "boolean",
+			"displayAs": "switch",
+			"title": "PUNCT",
+			"default": false
+		},
+		"endpoint": {
+			"kind": "string",
+			"displayAs": "url",
+			"title": "ENDPOINT",
+			"default": ""
+		},
+		"apiKey": {
+			"kind": "string",
+			"displayAs": "secret",
+			"title": "KEY",
+			"default": ""
+		}
+	}
+});
+const settings = defined.values;
+const useSetting = defined.useSetting;
+defined.reset;
+function SettingsPanel() {
+	return React.createElement(unbound.ui.SchemaPanel, {
+		settings: defined,
+		messages,
+		useMessages,
+		predicates,
+		actions,
+		pluginId: addon.id
+	});
+}var cyrillic = 'абвгдежзийклмнопрстуфхцчшщъыьэюя';
+var latin = 'a b v g d e zh z i y k l m n o p r s t u f kh ts ch sh shch - y - e yu ya'.split(' ');
+function transform(text, config) {
+    return text.split(/(```[\s\S]*?```|`[^`]*`|https?:\/\/\S+|<[@#:][^>]+>|<a?:[^>]+>)/g).map((part, i)=>{
+        if (i % 2) return part;
+        if (config.romanize) part = part.replace(/[а-яё]/gi, (c)=>{
+            var lower = c.toLowerCase();
+            var value = lower === 'ё' ? 'yo' : latin[cyrillic.indexOf(lower)];
+            return c === lower ? value : value.charAt(0).toUpperCase() + value.slice(1);
+        });
+        if (config.accents) part = part.replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFD').replace(RegExp("[\\u0300-\\u036F\\u0483-\\u0489\\u0591-\\u05BD\\u05BF\\u05C1-\\u05C2\\u05C4-\\u05C5\\u05C7\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06DC\\u06DF-\\u06E4\\u06E7-\\u06E8\\u06EA-\\u06ED\\u0711\\u0730-\\u074A\\u07A6-\\u07B0\\u07EB-\\u07F3\\u07FD\\u0816-\\u0819\\u081B-\\u0823\\u0825-\\u0827\\u0829-\\u082D\\u0859-\\u085B\\u0897-\\u089F\\u08CA-\\u08E1\\u08E3-\\u0903\\u093A-\\u093C\\u093E-\\u094F\\u0951-\\u0957\\u0962-\\u0963\\u0981-\\u0983\\u09BC\\u09BE-\\u09C4\\u09C7-\\u09C8\\u09CB-\\u09CD\\u09D7\\u09E2-\\u09E3\\u09FE\\u0A01-\\u0A03\\u0A3C\\u0A3E-\\u0A42\\u0A47-\\u0A48\\u0A4B-\\u0A4D\\u0A51\\u0A70-\\u0A71\\u0A75\\u0A81-\\u0A83\\u0ABC\\u0ABE-\\u0AC5\\u0AC7-\\u0AC9\\u0ACB-\\u0ACD\\u0AE2-\\u0AE3\\u0AFA-\\u0AFF\\u0B01-\\u0B03\\u0B3C\\u0B3E-\\u0B44\\u0B47-\\u0B48\\u0B4B-\\u0B4D\\u0B55-\\u0B57\\u0B62-\\u0B63\\u0B82\\u0BBE-\\u0BC2\\u0BC6-\\u0BC8\\u0BCA-\\u0BCD\\u0BD7\\u0C00-\\u0C04\\u0C3C\\u0C3E-\\u0C44\\u0C46-\\u0C48\\u0C4A-\\u0C4D\\u0C55-\\u0C56\\u0C62-\\u0C63\\u0C81-\\u0C83\\u0CBC\\u0CBE-\\u0CC4\\u0CC6-\\u0CC8\\u0CCA-\\u0CCD\\u0CD5-\\u0CD6\\u0CE2-\\u0CE3\\u0CF3\\u0D00-\\u0D03\\u0D3B-\\u0D3C\\u0D3E-\\u0D44\\u0D46-\\u0D48\\u0D4A-\\u0D4D\\u0D57\\u0D62-\\u0D63\\u0D81-\\u0D83\\u0DCA\\u0DCF-\\u0DD4\\u0DD6\\u0DD8-\\u0DDF\\u0DF2-\\u0DF3\\u0E31\\u0E34-\\u0E3A\\u0E47-\\u0E4E\\u0EB1\\u0EB4-\\u0EBC\\u0EC8-\\u0ECE\\u0F18-\\u0F19\\u0F35\\u0F37\\u0F39\\u0F3E-\\u0F3F\\u0F71-\\u0F84\\u0F86-\\u0F87\\u0F8D-\\u0F97\\u0F99-\\u0FBC\\u0FC6\\u102B-\\u103E\\u1056-\\u1059\\u105E-\\u1060\\u1062-\\u1064\\u1067-\\u106D\\u1071-\\u1074\\u1082-\\u108D\\u108F\\u109A-\\u109D\\u135D-\\u135F\\u1712-\\u1715\\u1732-\\u1734\\u1752-\\u1753\\u1772-\\u1773\\u17B4-\\u17D3\\u17DD\\u180B-\\u180D\\u180F\\u1885-\\u1886\\u18A9\\u1920-\\u192B\\u1930-\\u193B\\u1A17-\\u1A1B\\u1A55-\\u1A5E\\u1A60-\\u1A7C\\u1A7F\\u1AB0-\\u1ADD\\u1AE0-\\u1AEB\\u1B00-\\u1B04\\u1B34-\\u1B44\\u1B6B-\\u1B73\\u1B80-\\u1B82\\u1BA1-\\u1BAD\\u1BE6-\\u1BF3\\u1C24-\\u1C37\\u1CD0-\\u1CD2\\u1CD4-\\u1CE8\\u1CED\\u1CF4\\u1CF7-\\u1CF9\\u1DC0-\\u1DFF\\u20D0-\\u20F0\\u2CEF-\\u2CF1\\u2D7F\\u2DE0-\\u2DFF\\u302A-\\u302F\\u3099-\\u309A\\uA66F-\\uA672\\uA674-\\uA67D\\uA69E-\\uA69F\\uA6F0-\\uA6F1\\uA802\\uA806\\uA80B\\uA823-\\uA827\\uA82C\\uA880-\\uA881\\uA8B4-\\uA8C5\\uA8E0-\\uA8F1\\uA8FF\\uA926-\\uA92D\\uA947-\\uA953\\uA980-\\uA983\\uA9B3-\\uA9C0\\uA9E5\\uAA29-\\uAA36\\uAA43\\uAA4C-\\uAA4D\\uAA7B-\\uAA7D\\uAAB0\\uAAB2-\\uAAB4\\uAAB7-\\uAAB8\\uAABE-\\uAABF\\uAAC1\\uAAEB-\\uAAEF\\uAAF5-\\uAAF6\\uABE3-\\uABEA\\uABEC-\\uABED\\uFB1E\\uFE00-\\uFE0F\\uFE20-\\uFE2F\\u{101FD}\\u{102E0}\\u{10376}-\\u{1037A}\\u{10A01}-\\u{10A03}\\u{10A05}-\\u{10A06}\\u{10A0C}-\\u{10A0F}\\u{10A38}-\\u{10A3A}\\u{10A3F}\\u{10AE5}-\\u{10AE6}\\u{10D24}-\\u{10D27}\\u{10D69}-\\u{10D6D}\\u{10EAB}-\\u{10EAC}\\u{10EFA}-\\u{10EFF}\\u{10F46}-\\u{10F50}\\u{10F82}-\\u{10F85}\\u{11000}-\\u{11002}\\u{11038}-\\u{11046}\\u{11070}\\u{11073}-\\u{11074}\\u{1107F}-\\u{11082}\\u{110B0}-\\u{110BA}\\u{110C2}\\u{11100}-\\u{11102}\\u{11127}-\\u{11134}\\u{11145}-\\u{11146}\\u{11173}\\u{11180}-\\u{11182}\\u{111B3}-\\u{111C0}\\u{111C9}-\\u{111CC}\\u{111CE}-\\u{111CF}\\u{1122C}-\\u{11237}\\u{1123E}\\u{11241}\\u{112DF}-\\u{112EA}\\u{11300}-\\u{11303}\\u{1133B}-\\u{1133C}\\u{1133E}-\\u{11344}\\u{11347}-\\u{11348}\\u{1134B}-\\u{1134D}\\u{11357}\\u{11362}-\\u{11363}\\u{11366}-\\u{1136C}\\u{11370}-\\u{11374}\\u{113B8}-\\u{113C0}\\u{113C2}\\u{113C5}\\u{113C7}-\\u{113CA}\\u{113CC}-\\u{113D0}\\u{113D2}\\u{113E1}-\\u{113E2}\\u{11435}-\\u{11446}\\u{1145E}\\u{114B0}-\\u{114C3}\\u{115AF}-\\u{115B5}\\u{115B8}-\\u{115C0}\\u{115DC}-\\u{115DD}\\u{11630}-\\u{11640}\\u{116AB}-\\u{116B7}\\u{1171D}-\\u{1172B}\\u{1182C}-\\u{1183A}\\u{11930}-\\u{11935}\\u{11937}-\\u{11938}\\u{1193B}-\\u{1193E}\\u{11940}\\u{11942}-\\u{11943}\\u{119D1}-\\u{119D7}\\u{119DA}-\\u{119E0}\\u{119E4}\\u{11A01}-\\u{11A0A}\\u{11A33}-\\u{11A39}\\u{11A3B}-\\u{11A3E}\\u{11A47}\\u{11A51}-\\u{11A5B}\\u{11A8A}-\\u{11A99}\\u{11B60}-\\u{11B67}\\u{11C2F}-\\u{11C36}\\u{11C38}-\\u{11C3F}\\u{11C92}-\\u{11CA7}\\u{11CA9}-\\u{11CB6}\\u{11D31}-\\u{11D36}\\u{11D3A}\\u{11D3C}-\\u{11D3D}\\u{11D3F}-\\u{11D45}\\u{11D47}\\u{11D8A}-\\u{11D8E}\\u{11D90}-\\u{11D91}\\u{11D93}-\\u{11D97}\\u{11EF3}-\\u{11EF6}\\u{11F00}-\\u{11F01}\\u{11F03}\\u{11F34}-\\u{11F3A}\\u{11F3E}-\\u{11F42}\\u{11F5A}\\u{13440}\\u{13447}-\\u{13455}\\u{1611E}-\\u{1612F}\\u{16AF0}-\\u{16AF4}\\u{16B30}-\\u{16B36}\\u{16F4F}\\u{16F51}-\\u{16F87}\\u{16F8F}-\\u{16F92}\\u{16FE4}\\u{16FF0}-\\u{16FF1}\\u{1BC9D}-\\u{1BC9E}\\u{1CF00}-\\u{1CF2D}\\u{1CF30}-\\u{1CF46}\\u{1D165}-\\u{1D169}\\u{1D16D}-\\u{1D172}\\u{1D17B}-\\u{1D182}\\u{1D185}-\\u{1D18B}\\u{1D1AA}-\\u{1D1AD}\\u{1D242}-\\u{1D244}\\u{1DA00}-\\u{1DA36}\\u{1DA3B}-\\u{1DA6C}\\u{1DA75}\\u{1DA84}\\u{1DA9B}-\\u{1DA9F}\\u{1DAA1}-\\u{1DAAF}\\u{1E000}-\\u{1E006}\\u{1E008}-\\u{1E018}\\u{1E01B}-\\u{1E021}\\u{1E023}-\\u{1E024}\\u{1E026}-\\u{1E02A}\\u{1E08F}\\u{1E130}-\\u{1E136}\\u{1E2AE}\\u{1E2EC}-\\u{1E2EF}\\u{1E4EC}-\\u{1E4EF}\\u{1E5EE}-\\u{1E5EF}\\u{1E6E3}\\u{1E6E6}\\u{1E6EE}-\\u{1E6EF}\\u{1E6F5}\\u{1E8D0}-\\u{1E8D6}\\u{1E944}-\\u{1E94A}\\u{E0100}-\\u{E01EF}]", "gu"), '');
+        if (config.lowercase) part = part.toLowerCase();
+        if (config.punctuation) part = part.replace(/[.,!?;:。！？、]/g, '');
+        return part;
+    }).join('');
+} // yo
+function readConfig() {
+    return {
+        mode: settings.mode,
+        country: settings.country,
+        lowercase: settings.lowercase,
+        accents: settings.accents,
+        romanize: settings.romanize,
+        punctuation: settings.punctuation,
+        endpoint: settings.endpoint,
+        apiKey: settings.apiKey
+    };
+}
+function LocaleButton() {
+    var enabled = useSetting('enabled');
+    var country = useSetting('country');
+    return /*#__PURE__*/ React.createElement(ReactNative.Pressable, {
+        accessibilityRole: 'switch',
+        accessibilityLabel: enabled ? 'Disable Locale' : 'Enable Locale',
+        accessibilityState: {
+            checked: enabled
+        },
+        onPress: ()=>{
+            settings.enabled = !settings.enabled;
+        },
+        hitSlop: 4,
+        style: {
+            width: 34,
+            height: 32,
+            alignItems: 'center',
+            justifyContent: 'center'
+        }
+    }, /*#__PURE__*/ React.createElement(ReactNative.Text, {
+        style: {
+            fontSize: 12,
+            fontWeight: '700',
+            color: enabled ? '#5865F2' : '#949BA4'
+        }
+    }, country.toUpperCase()));
+}
+function patchComposer() {
+    var ios = unbound.metro.findByFilePath('modules/chat_input/native/action_buttons/ChatInputRightActions.tsx');
+    var android = unbound.metro.findByFilePath('modules/chat_input/native/accessories/ChatInputSendButton.tsx');
+    if (ios) {
+        unbound.patcher.react.after(ios, 'default', (param)=>{
+            var result = param.result;
+            if (!/*#__PURE__*/ React.isValidElement(result)) return result;
+            return /*#__PURE__*/ React.cloneElement(result, undefined, /*#__PURE__*/ React.createElement(LocaleButton, {
+                key: 'k6a2-locale'
+            }), ...React.Children.toArray(result.props.children));
+        });
+    } else if (android) {
+        unbound.patcher.react.after(android, 'default', (param)=>{
+            var result = param.result;
+            if (!result) return result;
+            return /*#__PURE__*/ React.createElement(ReactNative.View, {
+                style: {
+                    flexDirection: 'row',
+                    alignItems: 'center'
+                }
+            }, /*#__PURE__*/ React.createElement(LocaleButton, {
+                key: 'k6a2-locale'
+            }), result);
+        });
+    } else {
+        logger.warn('Locale: composer buttons unavailable');
+    }
+}
+async function translate(text, config) {
+    if (!config.endpoint) throw new Error('Configure a LibreTranslate endpoint first');
+    var response = await fetch(config.endpoint.replace(/\/$/, '') + '/translate', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            q: text,
+            source: 'auto',
+            target: config.country,
+            format: 'text',
+            ...config.apiKey ? {
+                api_key: config.apiKey
+            } : {}
+        })
+    });
+    if (!response.ok) throw new Error(`Translation HTTP ${response.status}`);
+    var result = await response.json();
+    if (typeof result.translatedText !== 'string' || !result.translatedText.trim()) {
+        throw new Error('Invalid translation');
+    }
+    return result.translatedText;
+}
+function start() {
+    var messages = unbound.metro.api.Messages;
+    if (!messages || typeof messages.sendMessage !== 'function') {
+        logger.warn('Locale: sendMessage unavailable');
+        return;
+    }
+    unbound.patcher.instead(messages, 'sendMessage', (param)=>{
+        var args = param.args, original = param.original, receiver = param.this;
+        var message = args[1];
+        if (!settings.enabled || typeof message?.content !== 'string' || !message.content.trim()) {
+            return original.apply(receiver, args);
+        }
+        var config = readConfig();
+        var send = (content)=>{
+            var next = [
+                ...args
+            ];
+            next[1] = {
+                ...message,
+                content
+            };
+            return original.apply(receiver, next);
+        };
+        if (config.mode === 'format') return send(transform(message.content, config));
+        return translate(message.content, config).then((text)=>send(transform(text, config))).catch((error)=>{
+            logger.warn('Locale: translation failed; message not sent', error);
+            unbound.toasts.show({
+                title: 'Locale',
+                content: 'Translation failed. Message not sent.'
+            });
+            throw error;
+        });
+    });
+    patchComposer();
+}
+function stop() {
+    unbound.patcher.unpatchAll();
+}
+return {
+  SettingsPanel: SettingsPanel,
+  start: start,
+  stop: stop
+};
+})();return this.__plugin;}})

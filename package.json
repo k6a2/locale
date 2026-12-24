@@ -1,16 +1,18 @@
 {
   "name": "locale",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "rollup -c"
+    "build": "rollup -c && node tests/bundle.test.mjs",
+    "test": "node tests/bundle.test.mjs"
   },
   "devDependencies": {
-    "@unbound-app/api": "latest",
-    "@unbound-app/cli": "latest",
-    "@types/react": "latest",
-    "react-native": "latest",
-    "rollup": "latest"
+    "@unbound-app/api": "1.3.2",
+    "@unbound-app/cli": "3.6.3",
+    "@types/react": "19.3.4",
+    "react-native": "0.86.3",
+    "rollup": "4.71.1",
+    "react": "19.3.1"
   }
 }
