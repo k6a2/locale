@@ -1,0 +1,16 @@
+{
+  "name": "locale",
+  "version": "0.1.2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "rollup -c"
+  },
+  "devDependencies": {
+    "@unbound-app/api": "latest",
+    "@unbound-app/cli": "latest",
+    "@types/react": "latest",
+    "react-native": "latest",
+    "rollup": "latest"
+  }
+}
