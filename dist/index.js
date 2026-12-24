@@ -1,10 +1,13 @@
 ({__plugin:null,__load(){if(this.__plugin)return this.__plugin;this.__plugin=(function () {
 'use strict';
-const locales = unbound.i18n.createLocales({"ENABLED":"Enable outgoing conversion","MODE":"Mode","FORMAT":"Formatting only","TRANSLATE":"Translate then format","COUNTRY":"Country / language","LOWER":"Lowercase","ACCENTS":"Remove accents","ROMANIZE":"Romanize Russian Cyrillic","PUNCT":"Remove punctuation","ENDPOINT":"LibreTranslate server URL","KEY":"Translation API key (optional)","EN":"United States","VI":"Vietnam","FR":"France","PT":"Brazil / Portugal","RU":"Russia","DE":"Germany","ES":"Spain / Latin America","TR":"Türkiye","ID":"Indonesia","PL":"Poland","JA":"Japan","KO":"South Korea","ZH":"China"});
+const locales = unbound.i18n.createLocales({"ENABLED":"Enable outgoing conversion","MODE":"Mode","FORMAT":"Formatting only","TRANSLATE":"Translate then format","COUNTRY":"Country / language","LOWER":"Lowercase","ACCENTS":"Remove accents","ROMANIZE":"Romanize Russian Cyrillic","PUNCT":"Remove punctuation","ENDPOINT":"LibreTranslate server URL","KEY":"Translation API key (optional)","EN":"United States","VI":"Vietnam","FR":"France","PT":"Brazil / Portugal","RU":"Russia","DE":"Germany","ES":"Spain / Latin America","TR":"Türkiye","ID":"Indonesia","PL":"Poland","JA":"Japan","KO":"South Korea","ZH":"China","PROVIDER":"Translation provider","PROVIDER_DETAIL":"Translation sends your text to the selected service. Automatic tries Google then MyMemory.","AUTO":"Automatic","GOOGLE":"Google Translate","MYMEMORY":"MyMemory","LIBRE":"Custom LibreTranslate","RUNTIME":"Check runtime status"});
 const messages = locales.messages;
 locales.format;
 const useMessages = locales.useMessages;const predicates = {};
 let actions = {};
+function __registerActions(next) {
+	actions = next;
+}
 const defined = unbound.storage.define({
 	"kind": "settings",
 	"properties": {
@@ -111,6 +114,37 @@ const defined = unbound.storage.define({
 			"title": "PUNCT",
 			"default": false
 		},
+		"provider": {
+			"kind": "choice",
+			"displayAs": "radio",
+			"title": "PROVIDER",
+			"subtitle": "PROVIDER_DETAIL",
+			"default": "auto",
+			"options": [
+				{
+					"const": "auto",
+					"title": "AUTO"
+				},
+				{
+					"const": "google",
+					"title": "GOOGLE"
+				},
+				{
+					"const": "mymemory",
+					"title": "MYMEMORY"
+				},
+				{
+					"const": "libre",
+					"title": "LIBRE"
+				}
+			]
+		},
+		"runtime": {
+			"kind": "button",
+			"displayAs": "button",
+			"title": "RUNTIME",
+			"action": "reportRuntime"
+		},
 		"endpoint": {
 			"kind": "string",
 			"displayAs": "url",
@@ -153,7 +187,76 @@ function transform(text, config) {
         return part;
     }).join('');
 } // yo
-function readConfig() {
+function valid(value) {
+    if (typeof value !== 'string' || !value.trim()) throw new Error('Empty translation');
+    return value;
+}
+async function google(text, target) {
+    var url = 'https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=' + encodeURIComponent(target) + '&q=' + encodeURIComponent(text);
+    var response = await fetch(url);
+    if (!response.ok) throw new Error('Google HTTP ' + response.status);
+    var payload = await response.json();
+    var first = payload?.[0];
+    if (typeof first === 'string') return valid(first);
+    if (typeof first?.[0] === 'string') return valid(first[0]);
+    if (Array.isArray(first)) return valid(first.map((part)=>part?.[0] ?? '').join(''));
+    throw new Error('Google returned no translation');
+}
+async function memory(text, target) {
+    var url = 'https://api.mymemory.translated.net/get?langpair=' + encodeURIComponent('autodetect|' + target) + '&q=' + encodeURIComponent(text);
+    var response = await fetch(url);
+    if (!response.ok) throw new Error('MyMemory HTTP ' + response.status);
+    var payload = await response.json();
+    if (Number(payload?.responseStatus) !== 200) throw new Error('MyMemory rejected translation');
+    return valid(payload?.responseData?.translatedText);
+}
+async function translate(text, config) {
+    if (config.provider === 'libre') {
+        if (!config.endpoint) throw new Error('Set your LibreTranslate server URL');
+        var response = await fetch(config.endpoint.replace(/\/$/, '') + '/translate', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                q: text,
+                source: 'auto',
+                target: config.country,
+                format: 'text',
+                ...config.apiKey ? {
+                    api_key: config.apiKey
+                } : {}
+            })
+        });
+        if (!response.ok) throw new Error('LibreTranslate HTTP ' + response.status);
+        return valid((await response.json()).translatedText);
+    }
+    if (config.provider === 'mymemory') return memory(text, config.country);
+    if (config.provider === 'google') return google(text, config.country);
+    try {
+        return await google(text, config.country);
+    } catch (unused) {
+        return memory(text, config.country);
+    }
+}var runtime = {
+    messageHook: false,
+    sendCalls: 0,
+    rightHook: false,
+    rightDraws: 0,
+    sendHook: false,
+    sendDraws: 0
+};function reportRuntime() {
+    var status = [
+        'Message hook: ' + (runtime.messageHook ? 'installed' : 'missing') + ' (' + runtime.sendCalls + ' calls)',
+        'Right actions: ' + (runtime.rightHook ? 'patched' : 'missing') + ' (' + runtime.rightDraws + ' renders)',
+        'Send button: ' + (runtime.sendHook ? 'patched' : 'missing') + ' (' + runtime.sendDraws + ' renders)'
+    ].join('\n');
+    logger.log(status);
+    unbound.toasts.show({
+        title: 'Locale runtime',
+        content: status
+    });
+}var __unboundSettingsActions=/*#__PURE__*/Object.freeze({__proto__:null,reportRuntime:reportRuntime});function readConfig() {
     return {
         mode: settings.mode,
         country: settings.country,
@@ -161,6 +264,7 @@ function readConfig() {
         accents: settings.accents,
         romanize: settings.romanize,
         punctuation: settings.punctuation,
+        provider: settings.provider,
         endpoint: settings.endpoint,
         apiKey: settings.apiKey
     };
@@ -192,66 +296,84 @@ function LocaleButton() {
         }
     }, country.toUpperCase()));
 }
-function patchComposer() {
-    var ios = unbound.metro.findByFilePath('modules/chat_input/native/action_buttons/ChatInputRightActions.tsx');
-    var android = unbound.metro.findByFilePath('modules/chat_input/native/accessories/ChatInputSendButton.tsx');
-    if (ios) {
-        unbound.patcher.react.after(ios, 'default', (param)=>{
-            var result = param.result;
-            if (!/*#__PURE__*/ React.isValidElement(result)) return result;
-            return /*#__PURE__*/ React.cloneElement(result, undefined, /*#__PURE__*/ React.createElement(LocaleButton, {
-                key: 'k6a2-locale'
-            }), ...React.Children.toArray(result.props.children));
-        });
-    } else if (android) {
-        unbound.patcher.react.after(android, 'default', (param)=>{
-            var result = param.result;
-            if (!result) return result;
-            return /*#__PURE__*/ React.createElement(ReactNative.View, {
-                style: {
-                    flexDirection: 'row',
-                    alignItems: 'center'
-                }
-            }, /*#__PURE__*/ React.createElement(LocaleButton, {
-                key: 'k6a2-locale'
-            }), result);
-        });
-    } else {
-        logger.warn('Locale: composer buttons unavailable');
-    }
-}
-async function translate(text, config) {
-    if (!config.endpoint) throw new Error('Configure a LibreTranslate endpoint first');
-    var response = await fetch(config.endpoint.replace(/\/$/, '') + '/translate', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            q: text,
-            source: 'auto',
-            target: config.country,
-            format: 'text',
-            ...config.apiKey ? {
-                api_key: config.apiKey
-            } : {}
-        })
+function appendButton(result) {
+    var key = 'k6a2-locale';
+    var button = /*#__PURE__*/ React.createElement(LocaleButton, {
+        key
     });
-    if (!response.ok) throw new Error(`Translation HTTP ${response.status}`);
-    var result = await response.json();
-    if (typeof result.translatedText !== 'string' || !result.translatedText.trim()) {
-        throw new Error('Invalid translation');
+    if (/*#__PURE__*/ React.isValidElement(result) && result.props.unboundComposerStack === true) {
+        var p = result.props;
+        if (p.keys?.includes(key)) return result;
+        var count = p.draws?.length ?? 0;
+        return /*#__PURE__*/ React.cloneElement(result, {
+            draws: [
+                ...p.draws ?? [],
+                ()=>button
+            ],
+            keys: [
+                ...Array.from({
+                    length: count
+                }, (_, i)=>p.keys?.[i]),
+                key
+            ],
+            details: [
+                ...Array.from({
+                    length: count
+                }, (_, i)=>p.details?.[i]),
+                undefined
+            ]
+        });
     }
-    return result.translatedText;
+    return /*#__PURE__*/ React.createElement(ReactNative.View, {
+        style: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexShrink: 0
+        }
+    }, button, result);
+}
+function patchComposer() {
+    if (ReactNative.Platform.OS === 'ios') {
+        var right = unbound.metro.findByFilePath('modules/chat_input/native/action_buttons/ChatInputRightActions.tsx') ?? unbound.metro.findByFilePath('ChatInputRightActions');
+        if (right) {
+            try {
+                unbound.patcher.react.after(right, 'default', (param)=>{
+                    var result = param.result;
+                    runtime.rightDraws++;
+                    return appendButton(result);
+                });
+                runtime.rightHook = true;
+            } catch (error) {
+                logger.warn('Locale: right-actions patch failed', error);
+            }
+        }
+    }
+    var send = unbound.metro.findByFilePath('modules/chat_input/native/accessories/ChatInputSendButton.tsx') ?? unbound.metro.findByFilePath('ChatInputSendButton');
+    if (send) {
+        try {
+            unbound.patcher.react.after(send, 'default', (param)=>{
+                var result = param.result;
+                runtime.sendDraws++;
+                if (ReactNative.Platform.OS === 'ios' && runtime.rightDraws) return result;
+                return appendButton(result);
+            });
+            runtime.sendHook = true;
+        } catch (error) {
+            logger.warn('Locale: send-button patch failed', error);
+        }
+    }
+    if (!runtime.rightHook && !runtime.sendHook) logger.warn('Locale: composer buttons unavailable');
 }
 function start() {
-    var messages = unbound.metro.api.Messages;
+    patchComposer();
+    var messages = unbound.metro.api.Messages ?? unbound.metro.findByProps('sendMessage', 'receiveMessage');
     if (!messages || typeof messages.sendMessage !== 'function') {
         logger.warn('Locale: sendMessage unavailable');
         return;
     }
     unbound.patcher.instead(messages, 'sendMessage', (param)=>{
         var args = param.args, original = param.original, receiver = param.this;
+        runtime.sendCalls++;
         var message = args[1];
         if (!settings.enabled || typeof message?.content !== 'string' || !message.content.trim()) {
             return original.apply(receiver, args);
@@ -268,20 +390,21 @@ function start() {
             return original.apply(receiver, next);
         };
         if (config.mode === 'format') return send(transform(message.content, config));
-        return translate(message.content, config).then((text)=>send(transform(text, config))).catch((error)=>{
+        return translate(message.content, config).catch((error)=>{
             logger.warn('Locale: translation failed; message not sent', error);
             unbound.toasts.show({
                 title: 'Locale',
-                content: 'Translation failed. Message not sent.'
+                content: String(error instanceof Error ? error.message : error) + '. Message not sent.'
             });
             throw error;
-        });
+        }).then((text)=>send(transform(text, config)));
     });
-    patchComposer();
+    runtime.messageHook = true;
 }
 function stop() {
     unbound.patcher.unpatchAll();
 }
+__registerActions(__unboundSettingsActions);
 return {
   SettingsPanel: SettingsPanel,
   start: start,

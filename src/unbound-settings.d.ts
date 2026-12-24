@@ -160,6 +160,12 @@ declare module '@unbound-app/settings' {
 		 */
 		punctuation: boolean;
 		/**
+		 * Translation provider
+		 *
+		 * Translation sends your text to the selected service. Automatic tries Google then MyMemory.
+		 */
+		provider: "auto" | "google" | "mymemory" | "libre";
+		/**
 		 * LibreTranslate server URL
 		 */
 		endpoint: import('@unbound-app/settings').HttpUrl | '';
@@ -200,6 +206,12 @@ declare module '@unbound-app/settings' {
 		 */
 		"punctuation": boolean;
 		/**
+		 * Translation provider
+		 *
+		 * Translation sends your text to the selected service. Automatic tries Google then MyMemory.
+		 */
+		"provider": "auto" | "google" | "mymemory" | "libre";
+		/**
 		 * LibreTranslate server URL
 		 */
 		"endpoint": import('@unbound-app/settings').HttpUrl | '';
@@ -215,7 +227,8 @@ declare module '@unbound-app/settings' {
 	export type SettingsEntry<K extends SettingKey> = SettingValues[K];
 
 	/** The functions src/actions.ts exports, which a `setting.button` can run. */
-	export type ActionName = never;
+	type Actions = typeof import('./actions');
+	export type ActionName = Extract<{ [K in keyof Actions]: Actions[K] extends () => void | Promise<void> ? K : never }[keyof Actions], string>;
 
 	/** The keys of the boolean settings, which `visibleWhen` and `disabledWhen` can name. */
 	export type BooleanSettingKey = "enabled" | "lowercase" | "accents" | "romanize" | "punctuation";

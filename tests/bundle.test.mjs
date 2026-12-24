@@ -15,18 +15,20 @@ assert.ok(digests.bytecode?.['98'], 'missing Hermes 98 bytecode');
 for (const [version, hash] of Object.entries(digests.bytecode ?? {}))
   assert.equal(sha(read(`index.${version}.hbc`)), hash);
 
-function runtime(platform = 'ios') {
-  let settings, sendHook, composerHook, stopped = false, schema, request, fail = false;
+function runtime(platform = 'ios', both = false) {
+  let settings, sendHook, composerHook, fallbackHook, stopped = false, schema, request, fail = false, googleFail = false;
   const messages = { sendMessage() {} };
   const composer = { default() {} };
+  const fallback = { default() {} };
   const logs = [], sent = [];
   const plugin = runInNewContext(bundle.toString(), {
     React, ReactNative: { Pressable: 'Pressable', Text: 'Text', View: 'View', Platform: { OS: platform } },
     addon: { id: manifest.id },
-    logger: { warn: (...args) => logs.push(args) },
+    logger: { warn: (...args) => logs.push(args), log: (...args) => logs.push(args) },
     fetch: async (url, options) => {
       request = { url, ...options };
-      return fail ? { ok: false, status: 500 } : { ok: true, json: async () => ({ translatedText: 'BONJOUR!' }) };
+      if (fail || (googleFail && url.includes('google.com'))) return {ok:false,status:500};
+      return {ok:true,json:async()=>url.includes('google.com') ? [['BONJOUR!','en']] : url.includes('mymemory') ? {responseStatus:200,responseData:{translatedText:'BONJOUR!'}} : {translatedText:'BONJOUR!'}};
     },
     unbound: {
       i18n: { createLocales: messages => ({ messages, format: () => {}, useMessages: () => messages }) },
@@ -38,11 +40,11 @@ function runtime(platform = 'ios') {
       ui: { SchemaPanel: 'SchemaPanel' },
       metro: {
         api: { Messages: messages },
-        findByFilePath: path => path.includes(platform === 'ios' ? 'ChatInputRightActions' : 'ChatInputSendButton') ? composer : undefined
+        findByFilePath: path => path.includes(platform === 'ios' ? 'ChatInputRightActions' : 'ChatInputSendButton') ? composer : both && path.includes('ChatInputSendButton') ? fallback : undefined
       },
       patcher: {
         instead: (target, method, cb) => { assert.equal(target, messages); assert.equal(method, 'sendMessage'); sendHook = cb; },
-        react: { after: (target, method, cb) => { assert.equal(target, composer); assert.equal(method, 'default'); composerHook = cb; } },
+        react: { after: (target, method, cb) => { assert.equal(method, 'default'); if (target === composer) composerHook = cb; else { assert.equal(target, fallback); fallbackHook = cb; } } },
         unpatchAll: () => { stopped = true; },
       },
       toasts: { show: (...args) => logs.push(args) },
@@ -55,11 +57,22 @@ function runtime(platform = 'ios') {
   const panel = plugin.SettingsPanel();
   assert.equal(panel.type, 'SchemaPanel');
   assert.equal(panel.props.pluginId, manifest.id);
-  assert.equal(Object.keys(schema.properties).length, 9);
+  assert.equal(schema.properties.provider.default, 'auto');
+  assert.equal(typeof panel.props.actions.reportRuntime, 'function');
   plugin.start();
   assert.equal(typeof sendHook, 'function');
   assert.equal(typeof composerHook, 'function');
   const original = React.createElement('View', null, React.createElement('Text', {key:'send'}, 'Send'));
+  if (both) {
+    assert.equal(typeof fallbackHook, 'function');
+    const fallbackResult = fallbackHook({ props: {}, result: original });
+    assert.equal(React.Children.toArray(fallbackResult.props.children).length, 2);
+    const stack = React.createElement('Stack', { unboundComposerStack: true, draws: [() => 'existing'], keys: ['existing'] });
+    const merged = composerHook({ props: {}, result: stack });
+    assert.equal(merged.props.draws.length, 2);
+    assert.equal(merged.props.keys[1], 'k6a2-locale');
+    assert.strictEqual(fallbackHook({ props: {}, result: original }), original);
+  }
   const result = composerHook({ props: {}, result: original });
   const children = React.Children.toArray(result.props.children);
   assert.equal(children.length, 2);
@@ -88,13 +101,19 @@ function runtime(platform = 'ios') {
   assert.equal(send('ĐI! `KEEP` <@123> https://EXAMPLE.COM/X'), 'di `KEEP` <@123> https://EXAMPLE.COM/X');
   settings.romanize = true;
   assert.equal(send('Привет!'), 'privet');
-  return { plugin, settings, sent, send, logs, request: () => request, fail: () => { fail = true; }, stopped: () => stopped };
+  return { plugin, settings, sent, send, logs, request: () => request, fail: () => { fail = true; }, googleFail: () => { googleFail = true; }, stopped: () => stopped };
 }
 
 for (const platform of ['ios', 'android']) {
-  const r = runtime(platform);
+  const r = runtime(platform, platform === 'ios');
   r.settings.mode = 'translate';
   r.settings.country = 'fr';
+  assert.equal(await r.send('hello'), 'bonjour');
+  assert.match(r.request().url, /clients5\.google\.com/);
+  r.googleFail();
+  assert.equal(await r.send('hello'), 'bonjour');
+  assert.match(r.request().url, /mymemory\.translated\.net/);
+  r.settings.provider = 'libre';
   r.settings.endpoint = 'https://example.invalid/';
   r.settings.apiKey = 'dummy-test-key';
   assert.equal(await r.send('hello'), 'bonjour');

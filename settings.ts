@@ -7,6 +7,8 @@ export default defineSettings({
  accents: setting.boolean({default:false,title:'ACCENTS'}),
  romanize: setting.boolean({default:false,title:'ROMANIZE'}),
  punctuation: setting.boolean({default:false,title:'PUNCT'}),
+ provider: setting.choice({default:'auto',title:'PROVIDER',subtitle:'PROVIDER_DETAIL',options:{auto:'AUTO',google:'GOOGLE',mymemory:'MYMEMORY',libre:'LIBRE'}}),
+ runtime: setting.button({title:'RUNTIME',action:'reportRuntime'}),
  endpoint: setting.string({default:'',title:'ENDPOINT',displayAs:'url'}),
  apiKey: setting.string({default:'',title:'KEY',displayAs:'secret'})
 });

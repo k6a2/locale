@@ -22,5 +22,12 @@
   "PL": "Poland",
   "JA": "Japan",
   "KO": "South Korea",
-  "ZH": "China"
+  "ZH": "China",
+  "PROVIDER": "Translation provider",
+  "PROVIDER_DETAIL": "Translation sends your text to the selected service. Automatic tries Google then MyMemory.",
+  "AUTO": "Automatic",
+  "GOOGLE": "Google Translate",
+  "MYMEMORY": "MyMemory",
+  "LIBRE": "Custom LibreTranslate",
+  "RUNTIME": "Check runtime status"
 }

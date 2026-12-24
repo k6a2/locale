@@ -51,6 +51,20 @@ declare module '@unbound-app/i18n' {
 		readonly KO: string;
 		/** China */
 		readonly ZH: string;
+		/** Translation provider */
+		readonly PROVIDER: string;
+		/** Translation sends your text to the selected service. Automatic tries Google then MyMemory. */
+		readonly PROVIDER_DETAIL: string;
+		/** Automatic */
+		readonly AUTO: string;
+		/** Google Translate */
+		readonly GOOGLE: string;
+		/** MyMemory */
+		readonly MYMEMORY: string;
+		/** Custom LibreTranslate */
+		readonly LIBRE: string;
+		/** Check runtime status */
+		readonly RUNTIME: string;
 	};
 
 	/** The placeholder values each message that has placeholders takes. */
